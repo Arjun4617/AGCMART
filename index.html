@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AGCmart - Inventory Checker</title>
+  <style>
+    body {
+      font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+      background:#f0f5f5;
+      display:flex;
+      justify-content:center;
+      align-items:center;
+      min-height:100vh;
+      margin:0;
+    }
+    .card {
+      background:#fff;
+      padding:20px;
+      border-radius:20px;
+      box-shadow:0 8px 20px rgba(0,0,0,0.08);
+      width:100%;
+      max-width:350px;
+      position: relative;
+      box-sizing:border-box;
+      margin:16px;
+    }
+    h2 {
+      text-align:center;
+      font-size:2rem;
+      margin-bottom:15px;
+      font-weight:700;
+    }
+    label {
+      display:block;
+      margin:10px 0 5px;
+      font-size:0.95rem;
+      color:#555;
+    }
+    input {
+      width:100%;
+      padding:10px;
+      margin-bottom:5px;
+      border:1px solid #e0e0e0;
+      border-radius:10px;
+      font-size:0.95rem;
+      box-sizing:border-box;
+    }
+    .caption {
+      text-align:center;
+      font-size:0.85rem;
+      color:#888;
+      font-style:italic;
+      margin-bottom:15px;
+    }
+    .suggestions {
+      position:absolute;
+      background:#fff;
+      border:1px solid #ccc;
+      border-radius:8px;
+      max-height:200px;
+      overflow-y:auto;
+      width:100%;
+      box-sizing:border-box;
+      z-index:999;
+    }
+    .suggestions div {
+      padding:8px 12px;
+      cursor:pointer;
+    }
+    .suggestions div:hover {
+      background:#f0f0f0;
+    }
+    .suggestions .selected {
+      background:#dcdcdc;
+    }
+    .suggestions .sCode {
+      display:block;
+      font-size:0.75rem;
+      color:#007aff;
+      font-weight:600;
+    }
+    .cells {
+      display:flex;
+      flex-direction:column;
+      gap:10px;
+      margin-top:15px;
+    }
+    .cell {
+      background:#f5f5f5;
+      padding:12px;
+      border-radius:10px;
+      text-align:center;
+      box-shadow:0 2px 8px rgba(0,0,0,0.05);
+    }
+    .cell .label {
+      display:block;
+      font-size:0.8rem;
+      color:#555;
+      margin:0 0 3px;
+    }
+    .cell .value {
+      font-size:1.1rem;
+      font-weight:600;
+      color:#333;
+    }
+    #totalStock { color:#28a745; font-size:1.3rem; }
+    #binLocation { color:#007aff; font-size:1.2rem; }
+    .refNo {
+      margin-top:18px;
+      font-size: 0.7rem;
+      color: #888;
+    }
+    .error { color:#c0392b; font-size:0.85rem; text-align:center; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h2><span style="color:#007aff;">AGC</span><span style="color:#34c759;">mart</span></h2>
+
+    <label for="item">Search Product</label>
+    <div style="position: relative;">
+      <input type="text" id="item" placeholder="Type item name or code..." autocomplete="off">
+      <div class="caption" id="caption">Your stock, just a click away.</div>
+      <div id="suggestions" class="suggestions" style="display:none;"></div>
+    </div>
+
+    <div class="cells" id="itemCells">
+      <div class="cell"><span class="label">Item Code</span><span class="value" id="itemCode">-</span></div>
+      <div class="cell"><span class="label">Subcategory</span><span class="value" id="subcategory">-</span></div>
+      <div class="cell"><span class="label">Total Stock</span><span class="value" id="totalStock">-</span></div>
+      <div class="cell"><span class="label">Bin Location</span><span class="value" id="binLocation">-</span></div>
+      <div class="cell"><span class="label">Shop Stock</span><span class="value" id="qtyCLT">-</span></div>
+      <div class="cell"><span class="label">Godown Stock</span><span class="value" id="qtyGodown">-</span></div>
+      <div class="cell"><span class="label">EKM Stock</span><span class="value" id="qtyEKM">-</span></div>
+    </div>
+
+    <div class="refNo" id="refNo">Ref no. -</div>
+  </div>
+
+  <script>
+    // Paste your Apps Script Web App URL here (ends with /exec)
+    const API_URL = "PASTE_YOUR_APPS_SCRIPT_WEB_APP_URL_HERE";
+
+    let inventory = [];
+    const MAX_SUGGESTIONS = 50;
+
+    const input = document.getElementById('item');
+    const suggestionsDiv = document.getElementById('suggestions');
+    const caption = document.getElementById('caption');
+
+    // Shows 0 as "0" and only uses "-" for empty values
+    const show = v => (v === '' || v === null || v === undefined) ? '-' : v;
+    const setText = (id, v) => { document.getElementById(id).innerText = show(v); };
+
+    async function loadInventory() {
+      try {
+        const res = await fetch(API_URL);
+        const data = await res.json();
+        if (!data.ok) throw new Error(data.error || 'Could not read sheet');
+        inventory = data.items;
+      } catch (err) {
+        console.error(err);
+        caption.className = 'caption error';
+        caption.innerText = 'Could not load stock. Please refresh.';
+      }
+    }
+
+    function fillCells(i) {
+      setText('itemCode', i['Item Code']);
+      setText('subcategory', i['Subcategory']);
+      setText('totalStock', i['Total Stock']);
+      setText('binLocation', i['Bin Location'] || i['Location']);
+      setText('qtyCLT', i['Quantity CLT']);
+      setText('qtyGodown', i['Quantity Godown']);
+      setText('qtyEKM', i['Quantity EKM']);
+      document.getElementById('refNo').innerText = 'Ref no. ' + show(i['Price']);
+    }
+
+    function resetCells() {
+      ['itemCode','subcategory','totalStock','binLocation','qtyCLT','qtyGodown','qtyEKM']
+        .forEach(id => setText(id, ''));
+      document.getElementById('refNo').innerText = 'Ref no. -';
+    }
+
+    input.addEventListener('input', function () {
+      const terms = this.value.toLowerCase().split(/\s+/).filter(Boolean);
+      suggestionsDiv.innerHTML = '';
+      if (!terms.length) {
+        suggestionsDiv.style.display = 'none';
+        resetCells();
+        return;
+      }
+
+      const filtered = inventory.filter(i => {
+        const hay = [i['Item Code'], i['Item Name'], i['Subcategory']].join(' ').toLowerCase();
+        return terms.every(t => hay.includes(t));
+      }).slice(0, MAX_SUGGESTIONS);
+
+      filtered.forEach(i => {
+        const div = document.createElement('div');
+        const code = document.createElement('span');
+        code.className = 'sCode';
+        code.textContent = i['Item Code'];
+        div.appendChild(code);
+        div.appendChild(document.createTextNode(i['Item Name']));
+
+        // mousedown fires before blur, so the tap is not lost on mobile
+        div.addEventListener('mousedown', e => e.preventDefault());
+        div.addEventListener('click', () => {
+          input.value = i['Item Name'];
+          Array.from(suggestionsDiv.children).forEach(c => c.classList.remove('selected'));
+          div.classList.add('selected');
+          fillCells(i);
+          suggestionsDiv.style.display = 'none';
+        });
+        suggestionsDiv.appendChild(div);
+      });
+      suggestionsDiv.style.display = filtered.length ? 'block' : 'none';
+    });
+
+    input.addEventListener('blur', () => {
+      setTimeout(() => { suggestionsDiv.style.display = 'none'; }, 150);
+    });
+
+    loadInventory();
+  </script>
+</body>
+</html>
