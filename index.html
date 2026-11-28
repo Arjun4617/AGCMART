@@ -121,7 +121,7 @@
     <label for="item">Search Product</label>
     <div style="position: relative;">
       <input type="text" id="item" placeholder="Type item name or code..." autocomplete="off">
-      <div class="caption" id="caption">Your stock, just a click away.</div>
+      <div class="caption" id="caption">Loading stock...</div>
       <div id="suggestions" class="suggestions" style="display:none;"></div>
     </div>
 
@@ -164,6 +164,8 @@
         caption.innerText = inventory.length
           ? inventory.length + ' items ready (' + withName + ' with names). Start typing.'
           : 'Connected, but the stock tab returned 0 items.';
+        // refresh suggestions if the person typed while data was still loading
+        if (input.value) input.dispatchEvent(new Event('input'));
       } catch (err) {
         console.error(err);
         caption.className = 'caption error';
