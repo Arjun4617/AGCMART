@@ -140,7 +140,7 @@
 
   <script>
     // Paste your Apps Script Web App URL here (ends with /exec)
-    const API_URL = "PASTE_YOUR_APPS_SCRIPT_WEB_APP_URL_HERE";
+    const API_URL = "https://script.google.com/macros/s/AKfycbxxC2d9eho4TwrLYJ9sanr6SXQMfnT89Bl0b5ykoZD-ioCbpneUn_lAafiBYo4Xt1sFDQ/exec";
 
     let inventory = [];
     const MAX_SUGGESTIONS = 50;
@@ -162,7 +162,9 @@
       } catch (err) {
         console.error(err);
         caption.className = 'caption error';
-        caption.innerText = 'Could not load stock. Please refresh.';
+        caption.innerText = API_URL.includes('PASTE_YOUR')
+          ? 'API_URL is not set in index.html.'
+          : 'Could not load stock: ' + err.message + '. Check that the web app access is set to Anyone and the URL ends in /exec.';
       }
     }
 
