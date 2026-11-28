@@ -159,6 +159,11 @@
         const data = await res.json();
         if (!data.ok) throw new Error(data.error || 'Could not read sheet');
         inventory = data.items;
+        const withName = inventory.filter(i => String(i['Item Name'] || '').trim()).length;
+        caption.className = 'caption';
+        caption.innerText = inventory.length
+          ? inventory.length + ' items ready (' + withName + ' with names). Start typing.'
+          : 'Connected, but the stock tab returned 0 items.';
       } catch (err) {
         console.error(err);
         caption.className = 'caption error';
@@ -218,7 +223,13 @@
         });
         suggestionsDiv.appendChild(div);
       });
-      suggestionsDiv.style.display = filtered.length ? 'block' : 'none';
+      if (!filtered.length) {
+        const none = document.createElement('div');
+        none.style.color = '#888';
+        none.textContent = inventory.length ? 'No items match "' + this.value + '"' : 'Stock data not loaded yet';
+        suggestionsDiv.appendChild(none);
+      }
+      suggestionsDiv.style.display = 'block';
     });
 
     input.addEventListener('blur', () => {
